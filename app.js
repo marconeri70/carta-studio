@@ -261,6 +261,124 @@ function renderPages() {
   }));
 }
 
+
+function encodeBackupFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({
+      name: file.name,
+      type: file.type,
+      base64: reader.result.split(',')[1],
+    });
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+function decodeBackupFile(asset, types) {
+  if (!asset || typeof asset.name !== 'string' || !asset.name ||
+      !types.includes(asset.type) || typeof asset.base64 !== 'string' ||
+      asset.base64.length > 4 * Math.ceil(maxSize / 3)) {
+    throw new Error('Allegato del backup non valido');
+  }
+  const decoded = atob(asset.base64);
+  if (decoded.length > maxSize) throw new Error('Allegato troppo grande');
+  const bytes = new Uint8Array(decoded.length);
+  for (let index = 0; index < decoded.length; index++) bytes[index] = decoded.charCodeAt(index);
+  return new File([bytes], asset.name, { type: asset.type });
+}
+
+async function makeBackup(draft) {
+  const { title, author, description, price } = draft;
+  return {
+    format: 'carta-studio',
+    version: 1,
+    draft: {
+      title, author, description, price,
+      cover: draft.cover ? await encodeBackupFile(draft.cover) : null,
+      pages: await Promise.all(draft.pages.map(async (item) => item.sample
+        ? { name: item.name, sample: item.sample }
+        : { name: item.name, file: await encodeBackupFile(item.file) })),
+    },
+  };
+}
+
+function readBackup(backup) {
+  const draft = backup?.draft;
+  if (backup?.format !== 'carta-studio' || backup.version !== 1 || !draft ||
+      typeof draft.title !== 'string' || draft.title.length > 90 ||
+      typeof draft.author !== 'string' || draft.author.length > 60 ||
+      typeof draft.description !== 'string' || draft.description.length > 650 ||
+      !(draft.price === null || Number.isSafeInteger(draft.price)) ||
+      !Array.isArray(draft.pages)) {
+    throw new Error('Formato del backup non valido');
+  }
+  const { title, author, description, price } = draft;
+  const pages = draft.pages.map((item) => {
+    if (!item || typeof item.name !== 'string') throw new Error('Pagina non valida');
+    if (samples.has(item.sample)) return { name: item.name, sample: item.sample };
+    const types = draft.pages.length === 1 ? [...imageTypes, 'application/pdf'] : imageTypes;
+    const file = decodeBackupFile(item.file, types);
+    return { name: item.name, file, pdf: file.type === 'application/pdf' };
+  });
+  return { title, author, description, price: price ?? 0, pages,
+    cover: draft.cover === null ? null : decodeBackupFile(draft.cover, imageTypes) };
+}
+
+function addBackupControls() {
+  const controls = el('div', undefined, 'actions');
+  const input = el('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.hidden = true;
+  const exportButton = button('Scarica backup', async () => {
+    exportButton.disabled = true;
+    try {
+      const backup = await makeBackup(structuredClone(data.draft));
+      const link = el('a');
+      const urls = [];
+      link.href = assetUrl(new Blob([JSON.stringify(backup)], { type: 'application/json' }), urls);
+      link.download = 'carta-studio-progetto.json';
+      link.click();
+      setTimeout(() => resetUrls(urls), 30_000);
+      status('Backup del progetto preparato.');
+    } catch {
+      status('Impossibile creare il backup del progetto.');
+    } finally {
+      exportButton.disabled = false;
+    }
+  });
+  const importButton = button('Ripristina backup', () => input.click());
+  input.addEventListener('change', async () => {
+    const [file] = input.files;
+    input.value = '';
+    if (!file) return;
+    importButton.disabled = true;
+    try {
+      const draft = readBackup(JSON.parse(await file.text()));
+      if (!window.confirm('Ripristinare la bozza, sostituendo quella aperta?')) return;
+      data.draft = draft;
+      page = 0;
+      fillDraftForm();
+      renderPages();
+      renderPreview();
+      await save('Progetto ripristinato dal backup.');
+    } catch {
+      status('Backup non leggibile. Scegli un file esportato da Carta Studio.');
+    } finally {
+      importButton.disabled = false;
+    }
+  });
+  controls.append(exportButton, importButton, input);
+  $('#studio-status').before(controls);
+}
+
+function fillDraftForm() {
+  for (const key of ['title', 'author', 'price', 'description']) {
+    form.elements[key].value = key === 'price' ? (data.draft.price / 100).toFixed(2) : data.draft[key];
+  }
+}
+
 function syncForm() {
   const fields = form.elements;
   data.draft.title = fields.title.value.trim();
@@ -349,9 +467,8 @@ async function start() {
     return;
   }
   form.querySelectorAll('input,textarea,button').forEach((field) => { field.disabled = false; });
-  for (const key of ['title', 'author', 'price', 'description']) {
-    form.elements[key].value = key === 'price' ? (data.draft.price / 100).toFixed(2) : data.draft[key];
-  }
+  fillDraftForm();
+  addBackupControls();
   form.addEventListener('input', (event) => {
     if (event.target.type === 'file') return;
     syncForm();
