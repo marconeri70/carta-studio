@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carta Studio · Cartaceo indipendente</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="#studio"><span aria-hidden="true">▤</span> Carta Studio</a><nav aria-label="Sezioni"><a href="#studio">Studio</a><a href="#vetrina">Vetrina</a><a href="#ordini">Ordini</a></nav><small>Prototipo</small></div></header>
+<main>
+<section id="studio" class="screen">
+<div class="intro"><p class="eyebrow">STUDIO AUTORE</p><h1>Il tuo prossimo libro.</h1><p>Prepara le pagine, sfoglia l’anteprima e prova a vendere una copia cartacea.</p></div>
+<div class="layout">
+<section class="panel editor"><h2>Progetto editoriale</h2>
+<form id="book-form">
+<label>Titolo<input name="title" required maxlength="90"></label>
+<div class="pair"><label>Autore<input name="author" required maxlength="60"></label><label>Prezzo (€)<input name="price" type="number" min=".01" max="999" step=".01" required></label></div>
+<label>Descrizione<textarea name="description" rows="3" maxlength="650" required></textarea></label>
+<div class="uploads">
+<label>Copertina (JPG, PNG o WebP)<input id="cover-input" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label>Interni (immagini o un PDF)<input id="pages-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple></label>
+</div>
+<ol id="page-list" aria-label="Ordine delle pagine"></ol>
+<button type="button" class="quiet" id="remove-cover" hidden>Rimuovi copertina caricata</button>
+<p class="hint">Formato di prova A4 verticale. Le immagini vengono adattate senza ritaglio. Controlla l’impaginazione nel PDF prima della stampa.</p>
+<div class="actions"><button type="submit">Invia a revisione</button><button type="button" class="quiet" id="print">Stampa / salva PDF interni</button></div>
+<p class="notice" id="studio-status" role="status"></p>
+</form>
+</section>
+<section class="panel preview"><div class="preview-head"><h2>Anteprima</h2><span id="counter"></span></div><div class="stage" id="stage"></div>
+<div class="pager"><button class="quiet" id="prev" aria-label="Pagina precedente">←</button><button class="quiet" id="next" aria-label="Pagina successiva">→</button></div>
+</section>
+</div>
+</section>
+<section id="vetrina" class="screen" hidden>
+<div class="intro"><p class="eyebrow">LIBRERIA</p><h1>Vetrina cartacea.</h1><p>Scopri il libro di esempio o prova a pubblicare la tua bozza.</p></div>
+<div id="review"></div><div id="catalog"></div><p id="shop-status" class="notice" role="status"></p>
+</section>
+<section id="ordini" class="screen" hidden>
+<div class="intro"><p class="eyebrow">STUDIO AUTORE</p><h1>Ordini di prova.</h1><p>Gli ordini vengono salvati in questo browser. Nessun addebito e nessuna spedizione.</p></div>
+<div id="order-list" class="panel"></div>
+</section>
+</main>
+<footer>Carta Studio <span>·</span> Bozze, vetrina e ordini salvati in questo browser.</footer>
+<section id="print-pages" hidden></section>
+<dialog id="checkout"><form id="order-form">
+<h2>Ordina una copia</h2><p id="order-book"></p><label>Quantità<input type="number" name="quantity" min="1" max="20" value="1" required></label>
+<p>Totale di prova <strong id="order-total"></strong></p><p class="hint">Simulazione senza pagamento, indirizzo o spedizione.</p>
+<div class="actions"><button type="submit">Conferma ordine di prova</button><button type="button" class="quiet" id="cancel">Annulla</button></div>
+</form></dialog>
+</body></html>
