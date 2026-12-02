@@ -4,11 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Carta Studio · Cartaceo indipendente</title>
+<meta name="theme-color" content="#172d26">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="install.js" defer></script>
 <link rel="stylesheet" href="style.css">
 <script src="app.js" defer></script>
 </head>
 <body>
-<header><div class="bar"><a class="brand" href="#studio"><span aria-hidden="true">▤</span> Carta Studio</a><nav aria-label="Sezioni"><a href="#studio">Studio</a><a href="#vetrina">Vetrina</a><a href="#ordini">Ordini</a></nav><small>Prototipo</small></div></header>
+<header><div class="bar"><a class="brand" href="#studio"><span aria-hidden="true">▤</span> Carta Studio</a><nav aria-label="Sezioni"><a href="#studio">Studio</a><a href="#vetrina">Vetrina</a><a href="#ordini">Ordini</a></nav><button id="install-app" type="button" class="quiet" hidden>Installa app</button></div></header>
 <main>
 <section id="studio" class="screen">
 <div class="intro"><p class="eyebrow">STUDIO AUTORE</p><h1>Il tuo prossimo libro.</h1><p>Prepara le pagine, sfoglia l’anteprima e prova a vendere una copia cartacea.</p></div>
@@ -43,6 +48,12 @@
 <div id="order-list" class="panel"></div>
 </section>
 </main>
+<dialog id="install-help" aria-labelledby="install-title">
+  <h2 id="install-title">Installa Carta Studio</h2>
+  <p>In Chrome su Android, apri il menu ⋮ e tocca <strong>Aggiungi a schermata Home → Installa</strong>.</p>
+  <p>Su iPhone, apri il sito in Safari e scegli <strong>Condividi → Aggiungi alla schermata Home</strong>.</p>
+  <form method="dialog"><button>Chiudi</button></form>
+</dialog>
 <footer>Carta Studio <span>·</span> Bozze, vetrina e ordini salvati in questo browser.</footer>
 <section id="print-pages" hidden></section>
 <dialog id="checkout"><form id="order-form">
