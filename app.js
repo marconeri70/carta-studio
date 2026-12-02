@@ -15,6 +15,9 @@ let page = 0;
 let buying;
 let previewUrls = [];
 let catalogUrls = [];
+let pdfDocument;
+let previewRevision = 0;
+const pdfLibrary = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
 const money = (cents) => (cents / 100).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
 
 function el(tag, content, className) {
@@ -131,32 +134,96 @@ function pageImage(item, urls) {
   return img;
 }
 
+function openPreviewPdf(file) {
+  if (pdfDocument?.file === file) return pdfDocument.ready;
+  closePreviewPdf();
+  const entry = { file, task: null };
+  pdfDocument = entry;
+  entry.ready = (async () => {
+    const pdfjs = await import(pdfLibrary + 'build/pdf.mjs');
+    const bytes = await file.arrayBuffer();
+    if (pdfDocument !== entry) throw new Error('PDF sostituito');
+    pdfjs.GlobalWorkerOptions.workerSrc = pdfLibrary + 'build/pdf.worker.mjs';
+    entry.task = pdfjs.getDocument({
+      data: bytes,
+      cMapUrl: pdfLibrary + 'cmaps/',
+      cMapPacked: true,
+      standardFontDataUrl: pdfLibrary + 'standard_fonts/',
+      isEvalSupported: false,
+    });
+    return entry.task.promise;
+  })().catch((error) => {
+    if (pdfDocument === entry) closePreviewPdf();
+    throw error;
+  });
+  return entry.ready;
+}
+
+function closePreviewPdf() {
+  const task = pdfDocument?.task;
+  pdfDocument = undefined;
+  task?.destroy().catch(() => {});
+}
+
+async function renderPdfPage(item, revision) {
+  const url = assetUrl(item.file, previewUrls);
+  const link = el('a', 'Apri il PDF originale');
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  const notice = el('p', 'Caricamento della pagina…');
+  notice.setAttribute('role', 'status');
+  const wrapper = el('div', undefined, 'pdf-frame');
+  wrapper.append(notice, link);
+  stage.replaceChildren(wrapper);
+  try {
+    const pdf = await openPreviewPdf(item.file);
+    if (revision !== previewRevision) return;
+    const pageNumber = Math.min(page, pdf.numPages);
+    const pdfPage = await pdf.getPage(pageNumber);
+    if (revision !== previewRevision) return;
+    const original = pdfPage.getViewport({ scale: 1 });
+    const width = Math.max(240, wrapper.clientWidth - 48);
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const scale = Math.min(width * pixelRatio / original.width, 2000 / Math.max(original.width, original.height));
+    const viewport = pdfPage.getViewport({ scale });
+    const canvas = el('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    canvas.style.cssText = 'display:block;width:100%;height:auto;background:white';
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'Pagina ' + pageNumber + ' del PDF');
+    await pdfPage.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    if (revision !== previewRevision) return;
+    notice.replaceWith(canvas);
+    $('#counter').textContent = 'Pagina ' + pageNumber + ' di ' + pdf.numPages;
+    $('#next').disabled = pageNumber >= pdf.numPages;
+  } catch {
+    if (revision === previewRevision) {
+      notice.textContent = 'Anteprima non disponibile. Puoi aprire il PDF originale.';
+    }
+  }
+}
+
 function renderPreview() {
+  const revision = ++previewRevision;
   resetUrls(previewUrls);
   const draft = data.draft;
-  page = Math.max(0, Math.min(page, draft.pages.length));
+  const pdfItem = draft.pages[0]?.pdf ? draft.pages[0] : null;
+  if (pdfDocument && pdfDocument.file !== pdfItem?.file) closePreviewPdf();
+  page = Math.max(0, pdfItem ? page : Math.min(page, draft.pages.length));
   $('#prev').disabled = page === 0;
   $('#next').disabled = page >= draft.pages.length;
-  $('#counter').textContent = page ? (draft.pages[page - 1].pdf ? 'Interni PDF' : `Pagina ${page} di ${draft.pages.length}`) : 'Copertina';
+  $('#counter').textContent = page ? (pdfItem ? 'Interni PDF' : `Pagina ${page} di ${draft.pages.length}`) : 'Copertina';
   if (!page) {
     stage.replaceChildren(cover(draft, previewUrls));
     return;
   }
-  const item = draft.pages[page - 1];
-  if (item.pdf) {
-    const frame = el('iframe');
-    const url = assetUrl(item.file, previewUrls);
-    frame.title = 'Anteprima degli interni PDF';
-    frame.src = url;
-    const link = el('a', 'Apri il PDF originale');
-    link.href = url;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    const wrapper = el('div', undefined, 'pdf-frame');
-    wrapper.append(frame, link);
-    stage.replaceChildren(wrapper);
+  if (pdfItem) {
+    renderPdfPage(pdfItem, revision);
     return;
   }
+  const item = draft.pages[page - 1];
   const sheet = el('div', undefined, 'sheet');
   sheet.append(pageImage(item, previewUrls));
   stage.replaceChildren(sheet);
@@ -184,7 +251,8 @@ function renderPages() {
     down.disabled = index === items.length - 1;
     row.append(el('span', item.name), up, down, button('Rimuovi', () => {
       items.splice(index, 1);
-      if (page > index + 1) page--;
+      if (item.pdf) page = 0;
+      else if (page > index + 1) page--;
       renderPages();
       renderPreview();
       save();
