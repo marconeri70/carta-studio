@@ -2,8 +2,8 @@
 
 const scope = self.registration.scope;
 const cachePrefix = 'carta-studio-' + scope + '-';
-const cacheName = cachePrefix + 'v1';
-const shell = ['./', 'index.html', 'style.css', 'app.js', 'install.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const cacheName = cachePrefix + 'v2';
+const shell = ['./', 'index.html', 'style.css', 'app.js', 'app.js?v=backup1', 'install.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const shellUrls = new Set(shell.map((path) => new URL(path, scope).href));
 
 self.addEventListener('install', (event) => {
